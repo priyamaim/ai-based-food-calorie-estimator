@@ -13,6 +13,7 @@ export interface MealAlternative {
 
 export interface NutritionalAnalysis {
   food_name: string;
+  food_category?: string;
   total_calories: number;
   protein_g: number;
   carbs_g: number;
@@ -23,7 +24,6 @@ export interface NutritionalAnalysis {
   portionSizeMultiplier?: number;
   portionLabel?: string;
   cookingMethod?: string;
-  mealType?: string;
   alternatives?: MealAlternative[];
 }
 
@@ -40,7 +40,6 @@ export interface ApiPredictRequest {
   portionSizeMultiplier?: number;
   portionLabel?: string;
   cookingMethod?: string;
-  mealType?: string;
   remainingDailyCalories?: number;
 }
 

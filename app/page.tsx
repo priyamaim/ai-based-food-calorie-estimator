@@ -5,7 +5,11 @@ import { Header } from '@/components/Header';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { ApiKeyModal } from '@/components/ApiKeyModal';
 import { InputPanel } from '@/components/InputPanel';
-import { ResultsDashboard, PORTION_PRESETS } from '@/components/ResultsDashboard';
+import {
+  NutritionAnalysisSettings,
+  NutritionAnalysisResults,
+  PORTION_PRESETS,
+} from '@/components/ResultsDashboard';
 import { ScanHistory } from '@/components/ScanHistory';
 import { CompressionResult } from '@/utils/imageCompressor';
 import { NutritionalAnalysis, MealScanItem, ApiPredictResponse, MealAlternative } from '@/types/nutrition';
@@ -20,7 +24,6 @@ export default function Home() {
   // Preparation & Portion Controls State
   const [portionMultiplier, setPortionMultiplier] = useState<number>(1.0);
   const [cookingMethod, setCookingMethod] = useState<string>('Grilled/Baked');
-  const [mealType, setMealType] = useState<string>('Lunch');
   const [remainingDailyCalories, setRemainingDailyCalories] = useState<number>(2000);
 
   // Settings & History state
@@ -193,7 +196,6 @@ export default function Home() {
           portionSizeMultiplier: portionMultiplier,
           portionLabel,
           cookingMethod,
-          mealType,
           remainingDailyCalories,
         }),
       });
@@ -281,9 +283,8 @@ export default function Home() {
           </div>
         )}
 
-        {/* Grid Container: Stacked on Mobile, Side-by-Side on Desktop */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          {/* Left Column (Input Panel): Photo Input Only (5 Cols on Desktop) */}
+        {/* Top Two-Column Grid: Photo Upload & Recognition (Left) + Nutrition Analysis Settings (Right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
           <div className="lg:col-span-5 w-full">
             <InputPanel
               selectedImage={selectedImage}
@@ -291,12 +292,28 @@ export default function Home() {
               onRemoveImage={handleRemoveImage}
               onAnalyzeMeal={handleAnalyzeMeal}
               isProcessing={isProcessing}
+              analysis={analysisResult}
+              portionMultiplier={portionMultiplier}
             />
           </div>
 
-          {/* Right Column (Results Dashboard): Analysis Context Setup & Results (7 Cols on Desktop) */}
           <div className="lg:col-span-7 w-full">
-            <ResultsDashboard
+            <NutritionAnalysisSettings
+              analysis={analysisResult}
+              portionMultiplier={portionMultiplier}
+              onPortionChange={setPortionMultiplier}
+              cookingMethod={cookingMethod}
+              onCookingMethodChange={setCookingMethod}
+              remainingDailyCalories={remainingDailyCalories}
+              onRemainingDailyCaloriesChange={handleRemainingCaloriesChange}
+            />
+          </div>
+        </div>
+
+        {/* Full-Width Nutrition Analysis Results Section */}
+        {(isProcessing || analysisResult) && (
+          <div className="mt-8 w-full">
+            <NutritionAnalysisResults
               analysis={analysisResult}
               imagePreviewUrl={selectedImage?.previewUrl}
               isProcessing={isProcessing}
@@ -304,17 +321,11 @@ export default function Home() {
               onSaveToHistory={handleSaveToHistory}
               isSaved={isCurrentSaved}
               portionMultiplier={portionMultiplier}
-              onPortionChange={setPortionMultiplier}
-              cookingMethod={cookingMethod}
-              onCookingMethodChange={setCookingMethod}
-              mealType={mealType}
-              onMealTypeChange={setMealType}
               remainingDailyCalories={remainingDailyCalories}
-              onRemainingDailyCaloriesChange={handleRemainingCaloriesChange}
               onApplySwap={handleApplySwap}
             />
           </div>
-        </div>
+        )}
       </main>
 
       {/* Mobile Bottom Navigation Bar */}

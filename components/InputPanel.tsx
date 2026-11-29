@@ -11,8 +11,16 @@ import {
   Zap,
   Loader2,
   RefreshCw,
+  ScanSearch,
+  ShieldCheck,
+  Tag,
+  Flame,
+  Dumbbell,
+  Wheat,
+  Droplet,
 } from 'lucide-react';
 import { compressImageIfNeeded, CompressionResult } from '@/utils/imageCompressor';
+import { NutritionalAnalysis } from '@/types/nutrition';
 
 interface InputPanelProps {
   selectedImage: CompressionResult | null;
@@ -20,6 +28,8 @@ interface InputPanelProps {
   onRemoveImage: () => void;
   onAnalyzeMeal: () => void;
   isProcessing: boolean;
+  analysis?: NutritionalAnalysis | null;
+  portionMultiplier?: number;
 }
 
 export const InputPanel: React.FC<InputPanelProps> = ({
@@ -28,6 +38,8 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   onRemoveImage,
   onAnalyzeMeal,
   isProcessing,
+  analysis,
+  portionMultiplier = 1.0,
 }) => {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -79,8 +91,17 @@ export const InputPanel: React.FC<InputPanelProps> = ({
     }
   };
 
+  const baseMultiplier = analysis?.portionSizeMultiplier || portionMultiplier || 1.0;
+  const ratio = analysis ? portionMultiplier / (baseMultiplier || 1.0) : 1.0;
+  const scaledCalories = analysis ? Math.round(analysis.total_calories * ratio) : 0;
+  const scaledProtein = analysis ? Math.round(analysis.protein_g * ratio * 10) / 10 : 0;
+  const scaledCarbs = analysis ? Math.round(analysis.carbs_g * ratio * 10) / 10 : 0;
+  const scaledFat = analysis ? Math.round(analysis.fat_g * ratio * 10) / 10 : 0;
+
   return (
-    <div className="glass-card rounded-3xl p-5 sm:p-6 border border-purple-900/30 space-y-5 bg-[#120c1f]/90 text-white relative shadow-2xl shadow-purple-950/20">
+    <div className="h-full flex flex-col gap-5">
+      <div className="glass-card rounded-3xl p-5 sm:p-6 border border-purple-900/30 space-y-5 bg-[#120c1f]/90 text-white relative shadow-2xl shadow-purple-950/20 flex-1 flex flex-col justify-between">
+        <div className="space-y-5">
       {/* Hidden file inputs */}
       <input
         type="file"
@@ -205,15 +226,16 @@ export const InputPanel: React.FC<InputPanelProps> = ({
         )}
       </div>
 
-      {/* Error Alert */}
-      {errorMsg && (
-        <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs">
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-          <span>{errorMsg}</span>
+        {/* Error Alert */}
+        {errorMsg && (
+          <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-950/40 border border-rose-500/30 text-rose-300 text-xs">
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
         </div>
-      )}
 
-      {/* High-Visibility "Analyze Meal" Action Button in Bold Purple */}
+        {/* High-Visibility "Analyze Meal" Action Button in Bold Purple */}
       <div className="space-y-2 pt-2">
         <button
           type="button"
@@ -250,6 +272,92 @@ export const InputPanel: React.FC<InputPanelProps> = ({
           </button>
         )}
       </div>
+      </div>
+
+      {/* Compact Food Recognition Details & Nutrition Highlights (shown when real analysis is available) */}
+      {analysis && !isProcessing && (
+        <div className="glass-card rounded-3xl p-5 border border-purple-500/25 bg-[#120c1f]/90 text-white space-y-4 shadow-xl shadow-purple-950/20 animate-in fade-in duration-300">
+          {/* Food Recognition Details */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between border-b border-purple-950/80 pb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-400">
+                  <ScanSearch className="w-4 h-4" />
+                </div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-purple-300">
+                  Food Recognition Details
+                </h3>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/10 text-purple-300 border border-purple-500/30">
+                <ShieldCheck className="w-3 h-3" />
+                {analysis.confidence_score}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="rounded-xl bg-[#090511]/80 border border-purple-950/70 px-3 py-2.5 min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Detected Food
+                </p>
+                <p className="text-xs font-bold text-white truncate mt-0.5" title={analysis.food_name}>
+                  {analysis.food_name}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#090511]/80 border border-purple-950/70 px-3 py-2.5 min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                  <Tag className="w-3 h-3 text-violet-400" /> Category
+                </p>
+                <p
+                  className="text-xs font-bold text-purple-200 truncate mt-0.5"
+                  title={analysis.food_category || 'Identified Meal'}
+                >
+                  {analysis.food_category || 'Identified Meal'}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Nutrition Highlights */}
+          <div className="space-y-2.5 pt-1">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300">
+              Nutrition Highlights
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="rounded-xl bg-[#090511]/80 border border-amber-500/20 p-2.5 text-center">
+                <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-amber-400">
+                  <Flame className="w-3 h-3" /> Calories
+                </div>
+                <p className="text-sm font-black text-white mt-0.5 font-mono">{scaledCalories}</p>
+                <p className="text-[9px] text-slate-500 uppercase">kcal</p>
+              </div>
+
+              <div className="rounded-xl bg-[#090511]/80 border border-purple-500/20 p-2.5 text-center">
+                <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-purple-400">
+                  <Dumbbell className="w-3 h-3" /> Protein
+                </div>
+                <p className="text-sm font-black text-white mt-0.5 font-mono">{scaledProtein}g</p>
+                <p className="text-[9px] text-slate-500 uppercase">macro</p>
+              </div>
+
+              <div className="rounded-xl bg-[#090511]/80 border border-amber-500/20 p-2.5 text-center">
+                <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-amber-300">
+                  <Wheat className="w-3 h-3" /> Carbs
+                </div>
+                <p className="text-sm font-black text-white mt-0.5 font-mono">{scaledCarbs}g</p>
+                <p className="text-[9px] text-slate-500 uppercase">macro</p>
+              </div>
+
+              <div className="rounded-xl bg-[#090511]/80 border border-fuchsia-500/20 p-2.5 text-center">
+                <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-fuchsia-400">
+                  <Droplet className="w-3 h-3" /> Fat
+                </div>
+                <p className="text-sm font-black text-white mt-0.5 font-mono">{scaledFat}g</p>
+                <p className="text-[9px] text-slate-500 uppercase">macro</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

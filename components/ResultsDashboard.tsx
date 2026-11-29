@@ -6,7 +6,6 @@ import {
   Dumbbell,
   Wheat,
   Droplet,
-  Sparkles,
   ShieldCheck,
   Check,
   Bookmark,
@@ -16,10 +15,10 @@ import {
   ListFilter,
   Sliders,
   ChefHat,
-  UtensilsCrossed,
   Lightbulb,
   ArrowRight,
   Zap,
+  Tag,
 } from 'lucide-react';
 import { NutritionalAnalysis, MealAlternative } from '@/types/nutrition';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -57,9 +56,17 @@ export const COOKING_METHODS = [
   'Deep Fried',
 ];
 
-export const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+interface NutritionAnalysisSettingsProps {
+  analysis: NutritionalAnalysis | null;
+  portionMultiplier: number;
+  onPortionChange: (val: number) => void;
+  cookingMethod: string;
+  onCookingMethodChange: (method: string) => void;
+  remainingDailyCalories?: number;
+  onRemainingDailyCaloriesChange?: (val: number) => void;
+}
 
-interface ResultsDashboardProps {
+interface NutritionAnalysisResultsProps {
   analysis: NutritionalAnalysis | null;
   imagePreviewUrl?: string;
   isProcessing: boolean;
@@ -67,34 +74,19 @@ interface ResultsDashboardProps {
   onSaveToHistory?: () => void;
   isSaved?: boolean;
   portionMultiplier: number;
-  onPortionChange: (val: number) => void;
-  cookingMethod: string;
-  onCookingMethodChange: (method: string) => void;
-  mealType: string;
-  onMealTypeChange: (type: string) => void;
-  remainingDailyCalories?: number;
-  onRemainingDailyCaloriesChange?: (val: number) => void;
   onApplySwap?: (alternative: MealAlternative) => void;
+  remainingDailyCalories?: number;
 }
 
-export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
+export const NutritionAnalysisSettings: React.FC<NutritionAnalysisSettingsProps> = ({
   analysis,
-  imagePreviewUrl,
-  isProcessing,
-  onReset,
-  onSaveToHistory,
-  isSaved = false,
   portionMultiplier,
   onPortionChange,
   cookingMethod,
   onCookingMethodChange,
-  mealType,
-  onMealTypeChange,
   remainingDailyCalories = 2000,
   onRemainingDailyCaloriesChange,
-  onApplySwap,
 }) => {
-  // Live Portion Scale State for real-time recalculation
   const [livePortionScale, setLivePortionScale] = useState<number>(portionMultiplier);
 
   useEffect(() => {
@@ -107,59 +99,22 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
     }
   }, [analysis]);
 
-  // 1. LOADING STATE
-  if (isProcessing) {
-    return <LoadingSkeleton imagePreviewUrl={imagePreviewUrl} />;
-  }
-
-  // 2. ANALYZED METRICS CALCULATION
-  const baseMultiplier = analysis?.portionSizeMultiplier || portionMultiplier || 1.0;
-  const ratio = analysis ? livePortionScale / (baseMultiplier || 1.0) : 1.0;
-
-  const scaledCalories = analysis ? Math.round(analysis.total_calories * ratio) : 0;
-  const scaledProtein = analysis ? Math.round(analysis.protein_g * ratio * 10) / 10 : 0;
-  const scaledCarbs = analysis ? Math.round(analysis.carbs_g * ratio * 10) / 10 : 0;
-  const scaledFat = analysis ? Math.round(analysis.fat_g * ratio * 10) / 10 : 0;
-
-  const proteinCal = scaledProtein * 4;
-  const carbsCal = scaledCarbs * 4;
-  const fatCal = scaledFat * 9;
-  const computedSum = proteinCal + carbsCal + fatCal || 1;
-
-  const proteinPct = Math.round((proteinCal / computedSum) * 100);
-  const carbsPct = Math.round((carbsCal / computedSum) * 100);
-  const fatPct = Math.max(0, 100 - proteinPct - carbsPct);
-
-  let confidenceBg = 'bg-purple-500/10 text-purple-300 border-purple-500/30';
-  if ((analysis?.confidence_score || '').toLowerCase().includes('low')) {
-    confidenceBg = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
-  } else if ((analysis?.confidence_score || '').toLowerCase().includes('medium')) {
-    confidenceBg = 'bg-violet-500/10 text-violet-300 border-violet-500/20';
-  }
-
-  const scaledItems = (analysis?.items || []).map((item) => ({
-    ...item,
-    calories: Math.round(item.calories * ratio),
-  }));
-
-  const isExceedingBudget = scaledCalories > remainingDailyCalories;
-  const exceedsAmount = scaledCalories - remainingDailyCalories;
+  const currentVal = analysis ? livePortionScale : portionMultiplier;
 
   return (
-    <div className="space-y-6">
-      {/* 1. ANALYSIS CONTEXT SETUP PANEL (Replaces No Meal Analyzed Yet graphic) */}
-      <div className="glass-card rounded-3xl p-5 sm:p-6 border border-purple-900/40 bg-[#120c1f]/90 text-white space-y-5 shadow-2xl shadow-purple-950/20">
-        <div className="flex items-center justify-between border-b border-purple-950/80 pb-3">
+    <div className="glass-card rounded-3xl p-5 sm:p-6 border border-purple-900/40 bg-[#120c1f]/90 text-white space-y-5 shadow-2xl shadow-purple-950/20 h-full flex flex-col justify-between">
+      <div className="space-y-5">
+        <div className="flex items-center justify-between border-b border-purple-950/80 pb-3.5">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400">
               <Sliders className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-white">Analysis Context Setup</h3>
-              <p className="text-xs text-slate-400">Specify preparation &amp; daily calorie budget</p>
+              <h3 className="text-base font-extrabold text-white">Nutrition Analysis Settings</h3>
+              <p className="text-xs text-slate-400">Configure budget, cooking method &amp; portion scale</p>
             </div>
           </div>
-          <span className="text-[11px] font-bold text-purple-400 bg-purple-500/10 border border-purple-500/20 px-2.5 py-1 rounded-full">
+          <span className="text-[11px] font-bold text-purple-400 bg-purple-500/10 border border-purple-500/20 px-2.5 py-1 rounded-full shrink-0">
             Active Setup
           </span>
         </div>
@@ -183,32 +138,9 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
             onChange={(e) =>
               onRemainingDailyCaloriesChange?.(Math.max(0, Number(e.target.value)))
             }
-            className="w-full bg-[#090511]/80 border border-purple-950/80 rounded-xl px-3.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-purple-500/60 transition"
+            className="w-full bg-[#090511]/80 border border-purple-950/80 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-purple-500/60 transition"
             placeholder="e.g. 2000"
           />
-        </div>
-
-        {/* Meal Context Pills */}
-        <div className="space-y-2">
-          <label className="block text-xs font-bold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
-            <UtensilsCrossed className="w-3.5 h-3.5 text-purple-400" /> Meal Context
-          </label>
-          <div className="grid grid-cols-4 gap-2">
-            {MEAL_TYPES.map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => onMealTypeChange(type)}
-                className={`py-2 px-2 rounded-xl text-xs font-bold transition text-center border ${
-                  mealType === type
-                    ? 'bg-gradient-to-r from-purple-600 to-violet-600 text-white border-purple-400 shadow-lg shadow-purple-500/30'
-                    : 'bg-[#090511]/80 text-slate-300 border-purple-950/60 hover:bg-purple-950/40'
-                }`}
-              >
-                {type}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Cooking Method Selector */}
@@ -241,13 +173,12 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
               <Sliders className="w-3.5 h-3.5 text-fuchsia-400" /> Portion Scale
             </label>
             <span className="text-xs font-mono font-extrabold text-purple-300 bg-purple-500/10 px-2.5 py-0.5 rounded-md border border-purple-500/30">
-              {getPortionLabel(analysis ? livePortionScale : portionMultiplier)} · {(analysis ? livePortionScale : portionMultiplier).toFixed(2)}x
+              {getPortionLabel(currentVal)} · {currentVal.toFixed(2)}x
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {PORTION_PRESETS.map((preset) => {
-              const currentVal = analysis ? livePortionScale : portionMultiplier;
               const isSelected = Math.abs(currentVal - preset.multiplier) < 0.05;
               return (
                 <button
@@ -277,7 +208,7 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
               min="0.5"
               max="2.0"
               step="0.05"
-              value={analysis ? livePortionScale : portionMultiplier}
+              value={currentVal}
               onChange={(e) => {
                 const val = parseFloat(e.target.value);
                 onPortionChange(val);
@@ -291,7 +222,6 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
             <div className="relative w-full h-1 mt-1 mb-0.5 pointer-events-none">
               {PORTION_TICKS.map((tick) => {
                 const percent = ((tick.multiplier - 0.5) / (2.0 - 0.5)) * 100;
-                const currentVal = analysis ? livePortionScale : portionMultiplier;
                 const isSelected = Math.abs(currentVal - tick.multiplier) < 0.05;
                 return (
                   <div
@@ -311,7 +241,6 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
             <div className="relative w-full h-5">
               {PORTION_TICKS.map((tick) => {
                 const percent = ((tick.multiplier - 0.5) / (2.0 - 0.5)) * 100;
-                const currentVal = analysis ? livePortionScale : portionMultiplier;
                 const isSelected = Math.abs(currentVal - tick.multiplier) < 0.05;
                 return (
                   <button
@@ -343,73 +272,188 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
         </div>
       </div>
 
-      {/* 2. ANALYZED NUTRITIONAL DASHBOARD (Rendered when analysis is available) */}
-      {analysis && (
-        <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-          {/* Budget Warning Badge */}
-          {isExceedingBudget && (
-            <div className="glass-card rounded-2xl p-4 border border-purple-500/50 bg-gradient-to-r from-purple-950/90 via-purple-900/70 to-violet-950/90 text-purple-200 shadow-xl shadow-purple-950/40 flex items-center justify-between gap-3 animate-in fade-in duration-200">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-300 font-bold shrink-0 text-base">
-                  ⚠️
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300">
-                    Daily Budget Warning
-                  </h4>
-                  <p className="text-sm font-black text-white">
-                    ⚠️ Exceeds Daily Allowance by {exceedsAmount} kcal
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs font-mono font-bold px-3 py-1.5 rounded-full bg-purple-500/25 border border-purple-400/40 text-purple-200 shrink-0">
-                +{exceedsAmount} kcal over
-              </span>
-            </div>
+      {/* Subtle footer note for live scaling */}
+      <div className="pt-3 border-t border-purple-950/60 flex items-center justify-between text-[11px] text-slate-400">
+        <span>Adjust portion scale anytime to recalculate results</span>
+        <span className="font-mono text-purple-300 font-semibold">{currentVal.toFixed(2)}x active</span>
+      </div>
+    </div>
+  );
+};
+
+export const NutritionAnalysisResults: React.FC<NutritionAnalysisResultsProps> = ({
+  analysis,
+  imagePreviewUrl,
+  isProcessing,
+  onReset,
+  onSaveToHistory,
+  isSaved = false,
+  portionMultiplier,
+  remainingDailyCalories = 2000,
+  onApplySwap,
+}) => {
+  if (isProcessing) {
+    return <LoadingSkeleton imagePreviewUrl={imagePreviewUrl} />;
+  }
+
+  if (!analysis) {
+    return null;
+  }
+
+  const baseMultiplier = analysis.portionSizeMultiplier || portionMultiplier || 1.0;
+  const ratio = portionMultiplier / (baseMultiplier || 1.0);
+
+  const scaledCalories = Math.round(analysis.total_calories * ratio);
+  const scaledProtein = Math.round(analysis.protein_g * ratio * 10) / 10;
+  const scaledCarbs = Math.round(analysis.carbs_g * ratio * 10) / 10;
+  const scaledFat = Math.round(analysis.fat_g * ratio * 10) / 10;
+
+  const proteinCal = scaledProtein * 4;
+  const carbsCal = scaledCarbs * 4;
+  const fatCal = scaledFat * 9;
+  const computedSum = proteinCal + carbsCal + fatCal || 1;
+
+  const proteinPct = Math.round((proteinCal / computedSum) * 100);
+  const carbsPct = Math.round((carbsCal / computedSum) * 100);
+  const fatPct = Math.max(0, 100 - proteinPct - carbsPct);
+
+  let confidenceBg = 'bg-purple-500/10 text-purple-300 border-purple-500/30';
+  if ((analysis.confidence_score || '').toLowerCase().includes('low')) {
+    confidenceBg = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+  } else if ((analysis.confidence_score || '').toLowerCase().includes('medium')) {
+    confidenceBg = 'bg-violet-500/10 text-violet-300 border-violet-500/20';
+  }
+
+  const scaledItems = (analysis.items || []).map((item) => ({
+    ...item,
+    calories: Math.round(item.calories * ratio),
+  }));
+
+  const hasAlternatives = Boolean(analysis.alternatives && analysis.alternatives.length > 0);
+  const hasItems = scaledItems.length > 0;
+  const isExceedingBudget = scaledCalories > remainingDailyCalories;
+  const exceedsAmount = scaledCalories - remainingDailyCalories;
+
+  return (
+    <section className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
+      {/* Section Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-purple-950/70">
+        <div>
+          <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+            Nutrition Analysis Results
+          </h2>
+          <p className="text-xs text-slate-400">
+            Complete calorie breakdown, macronutrients &amp; AI recommendations
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {onSaveToHistory && (
+            <button
+              type="button"
+              onClick={onSaveToHistory}
+              disabled={isSaved}
+              className={`flex items-center justify-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition ${
+                isSaved
+                  ? 'border-purple-500/40 bg-purple-500/10 text-purple-300'
+                  : 'border-purple-900/50 bg-purple-950/40 text-slate-300 hover:bg-purple-900/50'
+              }`}
+            >
+              {isSaved ? (
+                <>
+                  <Check className="w-4 h-4 text-purple-400" /> Saved to Log
+                </>
+              ) : (
+                <>
+                  <Bookmark className="w-4 h-4 text-violet-400" /> Save Meal Log
+                </>
+              )}
+            </button>
           )}
-          {/* Hero Calorie Card */}
-          <div className="glass-card rounded-3xl p-6 sm:p-7 border border-purple-500/30 bg-[#120c1f]/95 text-white relative overflow-hidden shadow-2xl shadow-purple-950/30">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
 
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-5 border-b border-purple-950/80">
-              <div className="flex items-center gap-3.5">
-                {imagePreviewUrl && (
-                  <img
-                    src={imagePreviewUrl}
-                    alt={analysis.food_name}
-                    className="w-16 h-16 rounded-2xl object-cover border border-purple-900/60 shrink-0 shadow-md"
-                  />
-                )}
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-xl font-black text-white tracking-tight">{analysis.food_name}</h2>
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${confidenceBg}`}>
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      {analysis.confidence_score} Confidence
-                    </span>
-                  </div>
+          <button
+            type="button"
+            onClick={onReset}
+            className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white text-xs font-bold shadow-lg shadow-purple-500/20 transition active:scale-95"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Scan Another Dish
+          </button>
+        </div>
+      </div>
 
-                  <div className="flex items-center gap-2 mt-2 flex-wrap">
-                    {analysis.mealType && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-950/60 text-[11px] font-semibold text-purple-300 border border-purple-900/40">
-                        <UtensilsCrossed className="w-3 h-3" /> {analysis.mealType}
-                      </span>
-                    )}
-                    {analysis.cookingMethod && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-950/60 text-[11px] font-semibold text-violet-300 border border-purple-900/40">
-                        <ChefHat className="w-3 h-3" /> {analysis.cookingMethod}
-                      </span>
-                    )}
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-950/60 text-[11px] font-semibold text-fuchsia-300 border border-purple-900/40 font-mono">
-                      {getPortionLabel(livePortionScale)} · {livePortionScale.toFixed(2)}x
+      {/* Budget Warning Badge */}
+      {isExceedingBudget && (
+        <div className="glass-card rounded-2xl p-4 border border-purple-500/50 bg-gradient-to-r from-purple-950/90 via-purple-900/70 to-violet-950/90 text-purple-200 shadow-xl shadow-purple-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-300 font-bold shrink-0 text-base">
+              ⚠️
+            </div>
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-purple-300">
+                Daily Budget Warning
+              </h4>
+              <p className="text-sm font-black text-white">
+                Exceeds Daily Allowance by {exceedsAmount} kcal
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-mono font-bold px-3 py-1.5 rounded-full bg-purple-500/25 border border-purple-400/40 text-purple-200 shrink-0 self-start sm:self-center">
+            +{exceedsAmount} kcal over
+          </span>
+        </div>
+      )}
+
+      {/* Hero Calorie & Macronutrient Summary Card */}
+      <div className="glass-card rounded-3xl p-6 sm:p-7 border border-purple-500/30 bg-[#120c1f]/95 text-white relative overflow-hidden shadow-2xl shadow-purple-950/30">
+        <div className="absolute top-0 right-0 w-56 h-56 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          {/* Left: Dish Identity & Calorie Box */}
+          <div className="lg:col-span-5 flex flex-col justify-between gap-4 lg:border-r lg:border-purple-950/80 lg:pr-6">
+            <div className="flex items-center gap-3.5">
+              {imagePreviewUrl && (
+                <img
+                  src={imagePreviewUrl}
+                  alt={analysis.food_name}
+                  className="w-16 h-16 rounded-2xl object-cover border border-purple-900/60 shrink-0 shadow-md"
+                />
+              )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-xl font-black text-white tracking-tight">
+                    {analysis.food_name}
+                  </h3>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${confidenceBg}`}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    {analysis.confidence_score} Confidence
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 mt-2 flex-wrap">
+                  {analysis.food_category && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-950/60 text-[11px] font-semibold text-purple-300 border border-purple-900/40">
+                      <Tag className="w-3 h-3" /> {analysis.food_category}
                     </span>
-                  </div>
+                  )}
+                  {analysis.cookingMethod && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-950/60 text-[11px] font-semibold text-violet-300 border border-purple-900/40">
+                      <ChefHat className="w-3 h-3" /> {analysis.cookingMethod}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-950/60 text-[11px] font-semibold text-fuchsia-300 border border-purple-900/40 font-mono">
+                    {getPortionLabel(portionMultiplier)} · {portionMultiplier.toFixed(2)}x
+                  </span>
                 </div>
               </div>
+            </div>
 
-              {/* Calorie Display Box */}
-              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-purple-500/10 border border-purple-500/30 text-purple-300 shadow-lg shrink-0">
-                <Flame className="w-7 h-7 text-amber-400 fill-amber-400/30" />
+            {/* Calorie Display Box */}
+            <div className="flex items-center justify-between px-4 py-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/30 text-purple-300 shadow-lg">
+              <div className="flex items-center gap-3">
+                <Flame className="w-7 h-7 text-amber-400 fill-amber-400/30 shrink-0" />
                 <div>
                   <div className="text-2xl sm:text-3xl font-extrabold text-white leading-none">
                     {scaledCalories}
@@ -419,80 +463,101 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
                   </span>
                 </div>
               </div>
-            </div>
-
-            {/* Macronutrient Grid */}
-            <div className="pt-5 space-y-3">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-400">
-                <span className="flex items-center gap-1.5 uppercase tracking-wider">
-                  <PieChart className="w-4 h-4 text-purple-400" /> Macronutrient Ratio
+              <div className="text-right">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Daily Budget
                 </span>
-                <span>Protein • Carbs • Fats</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {/* Protein - Purple Theme */}
-                <div className="rounded-2xl bg-[#090511]/80 p-3.5 border border-purple-500/20 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 font-bold text-purple-400">
-                      <Dumbbell className="w-4 h-4" /> Protein
-                    </span>
-                    <span className="font-mono font-bold text-white">{scaledProtein}g</span>
-                  </div>
-                  <div className="h-2 w-full rounded-full bg-purple-950/80 overflow-hidden">
-                    <div
-                      className="h-full bg-purple-500 rounded-full animate-macro-fill"
-                      style={{ width: `${Math.max(6, proteinPct)}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[10px] text-slate-400 font-medium">
-                    <span>{Math.round(proteinCal)} kcal</span>
-                    <span>{proteinPct}%</span>
-                  </div>
-                </div>
-
-                {/* Carbs - Amber Theme */}
-                <div className="rounded-2xl bg-[#090511]/80 p-3.5 border border-amber-500/20 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 font-bold text-amber-400">
-                      <Wheat className="w-4 h-4" /> Carbs
-                    </span>
-                    <span className="font-mono font-bold text-white">{scaledCarbs}g</span>
-                  </div>
-                  <div className="h-2 w-full rounded-full bg-purple-950/80 overflow-hidden">
-                    <div
-                      className="h-full bg-amber-500 rounded-full animate-macro-fill"
-                      style={{ width: `${Math.max(6, carbsPct)}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-[10px] text-slate-400 font-medium">
-                    <span>{Math.round(carbsCal)} kcal</span>
-                    <span>{carbsPct}%</span>
-                  </div>
-                </div>
-
-                {/* Fats - Fuchsia Theme */}
-                <div className="rounded-2xl bg-[#090511]/80 p-3.5 border border-fuchsia-500/20 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 font-bold text-fuchsia-400">
-                      <Droplet className="w-4 h-4" /> Fats
-                    </span>
-                    <span className="font-mono font-bold text-white">{scaledFat}g</span>
-                  </div>
-                  <div className="h-2 w-full rounded-full bg-purple-950/80 overflow-hidden">
-                    <div
-                      className="h-full bg-fuchsia-500 rounded-full animate-macro-fill"
-                      style={{ width: `${Math.max(6, fatPct)}%` }}
-                    />
-                  </div>
-                </div>
+                <span className="text-xs font-mono font-bold text-purple-200">
+                  {Math.round((scaledCalories / (remainingDailyCalories || 1)) * 100)}% used
+                </span>
               </div>
             </div>
           </div>
 
+          {/* Right: Macronutrient Ratio */}
+          <div className="lg:col-span-7 space-y-3">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-400">
+              <span className="flex items-center gap-1.5 uppercase tracking-wider">
+                <PieChart className="w-4 h-4 text-purple-400" /> Macronutrient Ratio
+              </span>
+              <span>Protein • Carbs • Fats</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              {/* Protein */}
+              <div className="rounded-2xl bg-[#090511]/80 p-4 border border-purple-500/20 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-bold text-purple-400">
+                    <Dumbbell className="w-4 h-4" /> Protein
+                  </span>
+                  <span className="font-mono font-bold text-white">{scaledProtein}g</span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-purple-950/80 overflow-hidden">
+                  <div
+                    className="h-full bg-purple-500 rounded-full animate-macro-fill"
+                    style={{ width: `${Math.max(6, proteinPct)}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[10px] text-slate-400 font-medium">
+                  <span>{Math.round(proteinCal)} kcal</span>
+                  <span>{proteinPct}%</span>
+                </div>
+              </div>
+
+              {/* Carbs */}
+              <div className="rounded-2xl bg-[#090511]/80 p-4 border border-amber-500/20 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-bold text-amber-400">
+                    <Wheat className="w-4 h-4" /> Carbs
+                  </span>
+                  <span className="font-mono font-bold text-white">{scaledCarbs}g</span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-purple-950/80 overflow-hidden">
+                  <div
+                    className="h-full bg-amber-500 rounded-full animate-macro-fill"
+                    style={{ width: `${Math.max(6, carbsPct)}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[10px] text-slate-400 font-medium">
+                  <span>{Math.round(carbsCal)} kcal</span>
+                  <span>{carbsPct}%</span>
+                </div>
+              </div>
+
+              {/* Fats */}
+              <div className="rounded-2xl bg-[#090511]/80 p-4 border border-fuchsia-500/20 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-bold text-fuchsia-400">
+                    <Droplet className="w-4 h-4" /> Fats
+                  </span>
+                  <span className="font-mono font-bold text-white">{scaledFat}g</span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-purple-950/80 overflow-hidden">
+                  <div
+                    className="h-full bg-fuchsia-500 rounded-full animate-macro-fill"
+                    style={{ width: `${Math.max(6, fatPct)}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[10px] text-slate-400 font-medium">
+                  <span>{Math.round(fatCal)} kcal</span>
+                  <span>{fatPct}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Balanced Two-Column Grid for Swaps & Ingredient Breakdown */}
+      {(hasAlternatives || hasItems) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           {/* Smart Low-Calorie Swap Engine Card */}
-          {analysis.alternatives && analysis.alternatives.length > 0 && (
-            <div className="glass-card rounded-3xl p-6 border border-purple-500/30 bg-[#120c1f]/95 text-white space-y-4 shadow-2xl shadow-purple-950/30">
+          {hasAlternatives && (
+            <div
+              className={`glass-card rounded-3xl p-6 border border-purple-500/30 bg-[#120c1f]/95 text-white space-y-4 shadow-2xl shadow-purple-950/30 ${
+                !hasItems ? 'lg:col-span-2' : ''
+              }`}
+            >
               <div className="flex items-center justify-between border-b border-purple-950/80 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
@@ -505,25 +570,21 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
                     </p>
                   </div>
                 </div>
-                <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-full">
-                  {analysis.alternatives.length} Swaps Available
+                <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-full shrink-0">
+                  {analysis.alternatives!.length} Swaps
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-3.5">
-                {analysis.alternatives.map((alt, idx) => (
+                {analysis.alternatives!.map((alt, idx) => (
                   <div
                     key={idx}
                     className="rounded-2xl bg-[#090511]/90 p-4 border border-purple-900/60 hover:border-purple-500/40 transition-all space-y-3 shadow-md"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <div className="space-y-1">
-                        <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                          {alt.name}
-                        </h4>
-                        <p className="text-xs text-slate-300 leading-relaxed">
-                          {alt.swapReason}
-                        </p>
+                        <h4 className="text-sm font-bold text-white">{alt.name}</h4>
+                        <p className="text-xs text-slate-300 leading-relaxed">{alt.swapReason}</p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
                         <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm">
@@ -552,8 +613,12 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
           )}
 
           {/* Itemized Breakdown Table */}
-          {scaledItems && scaledItems.length > 0 && (
-            <div className="glass-card rounded-3xl p-6 border border-purple-900/40 bg-[#120c1f]/95 text-white space-y-3">
+          {hasItems && (
+            <div
+              className={`glass-card rounded-3xl p-6 border border-purple-900/40 bg-[#120c1f]/95 text-white space-y-3 ${
+                !hasAlternatives ? 'lg:col-span-2' : ''
+              }`}
+            >
               <div className="flex items-center justify-between border-b border-purple-950/80 pb-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <ListFilter className="w-4 h-4 text-purple-400" /> Itemized Ingredient Breakdown
@@ -565,17 +630,17 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-purple-950/80 text-slate-400 font-bold uppercase text-[10px]">
-                      <th className="pb-2">Food / Component</th>
-                      <th className="pb-2">Est. Weight / Portion</th>
+                      <th className="pb-2 pr-3">Food / Component</th>
+                      <th className="pb-2 pr-3">Est. Weight / Portion</th>
                       <th className="pb-2 text-right">Calories</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-purple-950/60 font-medium">
                     {scaledItems.map((item, idx) => (
                       <tr key={idx} className="hover:bg-purple-950/30 transition">
-                        <td className="py-2.5 text-white font-bold">{item.name}</td>
-                        <td className="py-2.5 text-slate-300">{item.portion}</td>
-                        <td className="py-2.5 text-right font-mono font-bold text-purple-400">
+                        <td className="py-2.5 pr-3 text-white font-bold">{item.name}</td>
+                        <td className="py-2.5 pr-3 text-slate-300">{item.portion}</td>
+                        <td className="py-2.5 text-right font-mono font-bold text-purple-400 whitespace-nowrap">
                           {item.calories} kcal
                         </td>
                       </tr>
@@ -585,58 +650,23 @@ export const ResultsDashboard: React.FC<ResultsDashboardProps> = ({
               </div>
             </div>
           )}
+        </div>
+      )}
 
-          {/* AI Health Insight */}
-          {analysis.health_tip && (
-            <div className="glass-card rounded-2xl p-4 border border-purple-500/20 bg-purple-950/20 text-white flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 shrink-0 mt-0.5">
-                <HeartPulse className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-purple-300 uppercase tracking-wider mb-1">
-                  NutriSnap AI Health Insight
-                </h4>
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{analysis.health_tip}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Actions */}
-          <div className="flex flex-col xs:flex-row items-center justify-between gap-3 pt-2">
-            {onSaveToHistory && (
-              <button
-                type="button"
-                onClick={onSaveToHistory}
-                disabled={isSaved}
-                className={`w-full xs:w-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-semibold transition ${
-                  isSaved
-                    ? 'border-purple-500/40 bg-purple-500/10 text-purple-300'
-                    : 'border-purple-900/50 bg-purple-950/40 text-slate-300 hover:bg-purple-900/50'
-                }`}
-              >
-                {isSaved ? (
-                  <>
-                    <Check className="w-4 h-4 text-purple-400" /> Saved to Log
-                  </>
-                ) : (
-                  <>
-                    <Bookmark className="w-4 h-4 text-violet-400" /> Save Meal Log
-                  </>
-                )}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onReset}
-              className="w-full xs:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white text-xs font-bold shadow-lg shadow-purple-500/20 transition active:scale-95"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Scan Another Dish
-            </button>
+      {/* AI Health Insight */}
+      {analysis.health_tip && (
+        <div className="glass-card rounded-2xl p-5 border border-purple-500/20 bg-purple-950/20 text-white flex items-start gap-3.5">
+          <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400 shrink-0">
+            <HeartPulse className="w-4 h-4" />
+          </div>
+          <div>
+            <h4 className="text-xs font-bold text-purple-300 uppercase tracking-wider mb-1">
+              NutriSnap AI Health Insight
+            </h4>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{analysis.health_tip}</p>
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 };
