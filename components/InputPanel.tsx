@@ -99,9 +99,8 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   const scaledFat = analysis ? Math.round(analysis.fat_g * ratio * 10) / 10 : 0;
 
   return (
-    <div className="h-full flex flex-col gap-5">
-      <div className="glass-card rounded-3xl p-5 sm:p-6 border border-purple-900/30 space-y-5 bg-[#120c1f]/90 text-white relative shadow-2xl shadow-purple-950/20 flex-1 flex flex-col justify-between">
-        <div className="space-y-5">
+    <div className="space-y-5">
+      <div className="glass-card rounded-3xl p-5 sm:p-6 border border-purple-900/30 space-y-5 bg-[#120c1f]/90 text-white relative shadow-2xl shadow-purple-950/20">
       {/* Hidden file inputs */}
       <input
         type="file"
@@ -233,7 +232,6 @@ export const InputPanel: React.FC<InputPanelProps> = ({
             <span>{errorMsg}</span>
           </div>
         )}
-        </div>
 
         {/* High-Visibility "Analyze Meal" Action Button in Bold Purple */}
       <div className="space-y-2 pt-2">

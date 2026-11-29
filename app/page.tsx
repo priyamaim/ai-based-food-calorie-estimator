@@ -283,8 +283,8 @@ export default function Home() {
           </div>
         )}
 
-        {/* Top Two-Column Grid: Photo Upload & Recognition (Left) + Nutrition Analysis Settings (Right) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+        {/* Top Two-Column Grid: Photo Upload & Recognition (Left) + Settings & Calorie Overview (Right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           <div className="lg:col-span-5 w-full">
             <InputPanel
               selectedImage={selectedImage}

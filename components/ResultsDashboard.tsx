@@ -19,6 +19,7 @@ import {
   ArrowRight,
   Zap,
   Tag,
+  Activity,
 } from 'lucide-react';
 import { NutritionalAnalysis, MealAlternative } from '@/types/nutrition';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -101,9 +102,43 @@ export const NutritionAnalysisSettings: React.FC<NutritionAnalysisSettingsProps>
 
   const currentVal = analysis ? livePortionScale : portionMultiplier;
 
+  const baseMultiplier = analysis?.portionSizeMultiplier || portionMultiplier || 1.0;
+  const ratio = analysis ? currentVal / (baseMultiplier || 1.0) : 1.0;
+  const mealCalories = analysis ? Math.round(analysis.total_calories * ratio) : 0;
+  const remainingAfterMeal = remainingDailyCalories - mealCalories;
+  const consumptionPct =
+    remainingDailyCalories > 0
+      ? Math.min(100, Math.round((mealCalories / remainingDailyCalories) * 100))
+      : 0;
+  const rawPct =
+    remainingDailyCalories > 0
+      ? Math.round((mealCalories / remainingDailyCalories) * 100)
+      : 0;
+
+  let statusLabel = 'Awaiting Meal Scan';
+  let statusBadgeClass = 'bg-purple-500/10 text-purple-300 border-purple-500/20';
+  let progressBarClass = 'bg-gradient-to-r from-purple-600 to-violet-500';
+
+  if (analysis) {
+    if (remainingAfterMeal < 0) {
+      statusLabel = 'Exceeds Daily Budget';
+      statusBadgeClass = 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+      progressBarClass = 'bg-gradient-to-r from-amber-500 to-rose-500';
+    } else if (rawPct >= 75) {
+      statusLabel = 'Approaching Limit';
+      statusBadgeClass = 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+      progressBarClass = 'bg-gradient-to-r from-purple-500 to-amber-500';
+    } else {
+      statusLabel = 'Within Daily Budget';
+      statusBadgeClass = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+      progressBarClass = 'bg-gradient-to-r from-purple-600 via-violet-500 to-emerald-400';
+    }
+  }
+
   return (
-    <div className="glass-card rounded-3xl p-5 sm:p-6 border border-purple-900/40 bg-[#120c1f]/90 text-white space-y-5 shadow-2xl shadow-purple-950/20 h-full flex flex-col justify-between">
-      <div className="space-y-5">
+    <div className="space-y-5">
+      {/* 1. Nutrition Analysis Settings Card */}
+      <div className="glass-card rounded-3xl p-5 sm:p-6 border border-purple-900/40 bg-[#120c1f]/90 text-white space-y-5 shadow-2xl shadow-purple-950/20">
         <div className="flex items-center justify-between border-b border-purple-950/80 pb-3.5">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400">
@@ -272,10 +307,76 @@ export const NutritionAnalysisSettings: React.FC<NutritionAnalysisSettingsProps>
         </div>
       </div>
 
-      {/* Subtle footer note for live scaling */}
-      <div className="pt-3 border-t border-purple-950/60 flex items-center justify-between text-[11px] text-slate-400">
-        <span>Adjust portion scale anytime to recalculate results</span>
-        <span className="font-mono text-purple-300 font-semibold">{currentVal.toFixed(2)}x active</span>
+      {/* 2. Daily Calorie Overview Card */}
+      <div className="glass-card rounded-3xl p-5 sm:p-6 border border-purple-900/40 bg-[#120c1f]/90 text-white space-y-4 shadow-2xl shadow-purple-950/20">
+        <div className="flex items-center justify-between border-b border-purple-950/80 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-400">
+              <Activity className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-white">Daily Calorie Overview</h3>
+              <p className="text-xs text-slate-400">Live budget tracking for current meal</p>
+            </div>
+          </div>
+          <span
+            className={`text-[11px] font-bold px-2.5 py-1 rounded-full border shrink-0 ${statusBadgeClass}`}
+          >
+            {statusLabel}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-2xl bg-[#090511]/80 border border-purple-950/70 p-3.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Daily Budget
+            </p>
+            <p className="text-lg font-black text-white font-mono mt-1">
+              {remainingDailyCalories} <span className="text-xs font-semibold text-slate-400">kcal</span>
+            </p>
+          </div>
+
+          <div className="rounded-2xl bg-[#090511]/80 border border-amber-500/20 p-3.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+              Current Meal
+            </p>
+            <p className="text-lg font-black text-white font-mono mt-1">
+              {mealCalories} <span className="text-xs font-semibold text-slate-400">kcal</span>
+            </p>
+          </div>
+
+          <div
+            className={`rounded-2xl bg-[#090511]/80 border p-3.5 ${
+              remainingAfterMeal < 0 ? 'border-rose-500/30' : 'border-emerald-500/20'
+            }`}
+          >
+            <p
+              className={`text-[10px] font-bold uppercase tracking-wider ${
+                remainingAfterMeal < 0 ? 'text-rose-400' : 'text-emerald-400'
+              }`}
+            >
+              {remainingAfterMeal < 0 ? 'Over Budget' : 'Remaining'}
+            </p>
+            <p className="text-lg font-black text-white font-mono mt-1">
+              {remainingAfterMeal < 0 ? Math.abs(remainingAfterMeal) : remainingAfterMeal}{' '}
+              <span className="text-xs font-semibold text-slate-400">kcal</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Consumption Progress Bar */}
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between text-xs font-semibold">
+            <span className="text-slate-400">Daily Budget Consumption</span>
+            <span className="font-mono font-bold text-purple-300">{rawPct}%</span>
+          </div>
+          <div className="h-2.5 w-full rounded-full bg-purple-950/80 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${progressBarClass}`}
+              style={{ width: `${consumptionPct}%` }}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );
