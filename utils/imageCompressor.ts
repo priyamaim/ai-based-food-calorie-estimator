@@ -8,14 +8,15 @@ export interface CompressionResult {
 }
 
 /**
- * Compresses an image file if it exceeds targetSizeBytes (default 4MB) or maxDimensions.
+ * Compresses an image file to an optimal size and dimension for fast AI analysis.
+ * Resizes large camera photos to a max dimension of 1024px and ~100-200KB payload.
  * Converts to JPEG base64 payload ready for Gemini API.
  */
 export async function compressImageIfNeeded(
   file: File,
-  maxSizeBytes: number = 4 * 1024 * 1024, // 4MB
-  maxDimension: number = 1920,
-  quality: number = 0.85
+  maxSizeBytes: number = 1024 * 1024, // 1MB
+  maxDimension: number = 1024,
+  quality: number = 0.8
 ): Promise<CompressionResult> {
   const originalSizeMb = file.size / (1024 * 1024);
 

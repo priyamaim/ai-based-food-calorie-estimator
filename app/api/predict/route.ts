@@ -60,106 +60,125 @@ IMPORTANT GUIDELINES:
 5. If the image is NOT edible food or drink, set "food_name" to "Non-Food Item Detected", set all nutrient values to 0, confidence_score to "Low", items to empty array, alternatives to empty array, and explain in health_tip.
 6. Return ONLY a strict JSON object matching the schema.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
-      contents: [
-        {
-          role: 'user',
-          parts: [
+    // Fast, lightweight multimodal models with automatic fallback
+    const FAST_MODELS = [
+      'gemini-flash-lite-latest',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+      'gemini-flash-latest',
+    ];
+
+    let responseText = '';
+    let lastError: any = null;
+
+    for (const modelName of FAST_MODELS) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: [
             {
-              inlineData: {
-                mimeType,
-                data: image,
-              },
-            },
-            {
-              text: promptText,
+              role: 'user',
+              parts: [
+                {
+                  inlineData: {
+                    mimeType,
+                    data: image,
+                  },
+                },
+                {
+                  text: promptText,
+                },
+              ],
             },
           ],
-        },
-      ],
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            food_name: {
-              type: Type.STRING,
-              description: 'Name of the recognized dish or food items',
-            },
-            total_calories: {
-              type: Type.NUMBER,
-              description: 'Estimated total calories in kcal adjusted for portion and cooking method',
-            },
-            protein_g: {
-              type: Type.NUMBER,
-              description: 'Estimated protein in grams',
-            },
-            carbs_g: {
-              type: Type.NUMBER,
-              description: 'Estimated carbohydrates in grams',
-            },
-            fat_g: {
-              type: Type.NUMBER,
-              description: 'Estimated total fat in grams',
-            },
-            confidence_score: {
-              type: Type.STRING,
-              description: 'Confidence rating: High, Medium, or Low',
-            },
-            health_tip: {
-              type: Type.STRING,
-              description: 'Nutritional advice or health tip tailored to cooking method',
-            },
-            items: {
-              type: Type.ARRAY,
-              description: 'Itemized breakdown of food components/ingredients',
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  name: { type: Type.STRING, description: 'Ingredient/item name' },
-                  portion: { type: Type.STRING, description: 'Portion or weight (e.g. 150g)' },
-                  calories: { type: Type.NUMBER, description: 'Individual item calories' },
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                food_name: {
+                  type: Type.STRING,
+                  description: 'Name of the recognized dish or food items',
                 },
-                required: ['name', 'portion', 'calories'],
-              },
-            },
-            alternatives: {
-              type: Type.ARRAY,
-              description: 'Healthier, lower-calorie alternatives if meal exceeds or takes up >50% of remaining budget',
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  name: { type: Type.STRING, description: 'Name of the alternative dish' },
-                  calories: { type: Type.NUMBER, description: 'Estimated calories for alternative dish' },
-                  caloriesSaved: { type: Type.NUMBER, description: 'Calorie savings compared to original dish' },
-                  swapReason: { type: Type.STRING, description: 'Explanation for why this is a good healthier swap' },
+                total_calories: {
+                  type: Type.NUMBER,
+                  description: 'Estimated total calories in kcal adjusted for portion and cooking method',
                 },
-                required: ['name', 'calories', 'caloriesSaved', 'swapReason'],
+                protein_g: {
+                  type: Type.NUMBER,
+                  description: 'Estimated protein in grams',
+                },
+                carbs_g: {
+                  type: Type.NUMBER,
+                  description: 'Estimated carbohydrates in grams',
+                },
+                fat_g: {
+                  type: Type.NUMBER,
+                  description: 'Estimated total fat in grams',
+                },
+                confidence_score: {
+                  type: Type.STRING,
+                  description: 'Confidence rating: High, Medium, or Low',
+                },
+                health_tip: {
+                  type: Type.STRING,
+                  description: 'Nutritional advice or health tip tailored to cooking method',
+                },
+                items: {
+                  type: Type.ARRAY,
+                  description: 'Itemized breakdown of food components/ingredients',
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      name: { type: Type.STRING, description: 'Ingredient/item name' },
+                      portion: { type: Type.STRING, description: 'Portion or weight (e.g. 150g)' },
+                      calories: { type: Type.NUMBER, description: 'Individual item calories' },
+                    },
+                    required: ['name', 'portion', 'calories'],
+                  },
+                },
+                alternatives: {
+                  type: Type.ARRAY,
+                  description: 'Healthier, lower-calorie alternatives if meal exceeds or takes up >50% of remaining budget',
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      name: { type: Type.STRING, description: 'Name of the alternative dish' },
+                      calories: { type: Type.NUMBER, description: 'Estimated calories for alternative dish' },
+                      caloriesSaved: { type: Type.NUMBER, description: 'Calorie savings compared to original dish' },
+                      swapReason: { type: Type.STRING, description: 'Explanation for why this is a good healthier swap' },
+                    },
+                    required: ['name', 'calories', 'caloriesSaved', 'swapReason'],
+                  },
+                },
               },
+              required: [
+                'food_name',
+                'total_calories',
+                'protein_g',
+                'carbs_g',
+                'fat_g',
+                'confidence_score',
+                'health_tip',
+                'items',
+                'alternatives',
+              ],
             },
           },
-          required: [
-            'food_name',
-            'total_calories',
-            'protein_g',
-            'carbs_g',
-            'fat_g',
-            'confidence_score',
-            'health_tip',
-            'items',
-            'alternatives',
-          ],
-        },
-      },
-    });
+        });
 
-    const responseText = response.text;
+        if (response && response.text) {
+          responseText = response.text;
+          break; // Successfully got response, exit loop
+        }
+      } catch (err: any) {
+        console.warn(`Model ${modelName} failed or unavailable:`, err?.message || err);
+        lastError = err;
+      }
+    }
+
     if (!responseText) {
-      return NextResponse.json(
-        { success: false, error: 'Empty response from Gemini API.' },
-        { status: 500 }
-      );
+      throw lastError || new Error('Empty response from Gemini AI models.');
     }
 
     let parsedData: NutritionalAnalysis;
