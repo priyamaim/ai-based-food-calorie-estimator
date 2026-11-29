@@ -12,7 +12,7 @@ const LOADING_TIPS = [
   'Detecting food items & portion sizes...',
   'Calculating protein, carbs, & fat distribution...',
   'Estimating total caloric energy...',
-  'Consulting Gemini AI Nutritionist insights...',
+  'Analyzing nutrition based on your input...',
 ];
 
 export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({ imagePreviewUrl }) => {
@@ -45,7 +45,7 @@ export const LoadingSkeleton: React.FC<LoadingSkeletonProps> = ({ imagePreviewUr
               <Activity className="w-4 h-4" />
             </div>
             <span className="text-xs font-bold text-purple-300 tracking-wide">
-              Analyzing Meal with Gemini AI...
+              Analyzing meal based on your input...
             </span>
           </div>
         </div>

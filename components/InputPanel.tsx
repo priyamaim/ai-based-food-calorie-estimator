@@ -230,7 +230,7 @@ export const InputPanel: React.FC<InputPanelProps> = ({
           {isProcessing ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin" />
-              <span>Analyzing Meal with Gemini AI...</span>
+              <span>Analyzing meal based on your input...</span>
             </>
           ) : (
             <>
